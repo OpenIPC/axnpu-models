@@ -56,7 +56,8 @@ All three networks run whole on the NPU:
 
 Pulsar2's simulator (`pulsar2 run`) gives what the NPU gives, **bit for bit**.
 On the IVG-A6, all six of the detector's outputs for the same NV12 picture
-were equal to the simulator's (majestic's `tools/axnpu-check`). So the gate
+were equal to the simulator's, run through the camera's own engine
+(`libax_engine`) and written out. So the gate
 can run here, on a PC, and still be about the camera:
 - **`scripts/eval.py`** scores the int8 detector against its FP32 ONNX on
   held-out coco128 pictures.
