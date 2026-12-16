@@ -1,0 +1,40 @@
+{
+  "model_type": "ONNX",
+  "npu_mode": "NPU1",
+  "target_hardware": "AX620E",
+  "quant": {
+    "input_configs": [
+      {
+        "tensor_name": "images",
+        "calibration_dataset": "out/images/cal.tar",
+        "calibration_size": 64,
+        "calibration_mean": [
+          0,
+          0,
+          0
+        ],
+        "calibration_std": [
+          255,
+          255,
+          255
+        ]
+      }
+    ],
+    "calibration_method": "MinMax",
+    "precision_analysis": false
+  },
+  "input_processors": [
+    {
+      "tensor_name": "images",
+      "tensor_format": "RGB",
+      "tensor_layout": "NCHW",
+      "src_format": "YUV420SP",
+      "src_dtype": "U8",
+      "src_layout": "NHWC",
+      "csc_mode": "FullRange"
+    }
+  ],
+  "compiler": {
+    "check": 0
+  }
+}

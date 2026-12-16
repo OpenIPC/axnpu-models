@@ -1,0 +1,52 @@
+# Every pull request: build the models, check the int8 networks against FP32
+# in Pulsar2's simulator (fewer eval images and synthetic plates, to keep it
+# short) and that a second compile produces the same bytes. Publishes nothing.
+name: check
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+
+      # Pulsar2's image is 11 GB unpacked; a runner starts with about 14.
+      - name: Room for Pulsar2
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          docker system prune -af >/dev/null
+          df -h /
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - run: pip install -q --require-hashes -r requirements.lock
+
+      - name: Build and check (32 eval images; 64 and 100 synthetic plates)
+        run: EVAL_IMAGES=32 LPR_CAL=64 LPR_EVAL=100 bash scripts/build.sh out
+
+      - name: Reproducible
+        run: |
+          scripts/pulsar2.sh build --input out/onnx/yolov8n.onnx --config out/images/yolov8n.json \
+            --output_dir out/again --output_name yolov8n.axmodel > /dev/null 2>&1
+          cmp out/yolov8n.axmodel out/again/yolov8n.axmodel
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: check
+          path: |
+            out/*.axmodel
+            out/*.bin
+            out/*.json
+            out/eval.md
+            out/lpr_eval.md
+          retention-days: 7
