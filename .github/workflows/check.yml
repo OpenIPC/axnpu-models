@@ -1,6 +1,6 @@
 # Every pull request: build the models, check the int8 networks against FP32
 # in Pulsar2's simulator (fewer eval images and synthetic plates, to keep it
-# short) and that a second compile produces the same bytes. Publishes nothing.
+# short) and that a second compile computes the same outputs. Publishes nothing.
 name: check
 
 on:
@@ -34,11 +34,19 @@ jobs:
       - name: Build and check (32 eval images; 64 and 100 synthetic plates)
         run: EVAL_IMAGES=32 LPR_CAL=64 LPR_EVAL=100 bash scripts/build.sh out
 
+      # Pulsar2's output is not byte-for-byte the same from one compile to the
+      # next (two compiles of one ONNX differ in about 300 KB of their 3.4 MB),
+      # but what it computes is: a second compile must give the simulator's
+      # outputs bit for bit on the eval pictures the gate ran.
       - name: Reproducible
         run: |
           scripts/pulsar2.sh build --input out/onnx/yolov8n.onnx --config out/images/yolov8n.json \
-            --output_dir out/again --output_name yolov8n.axmodel > /dev/null 2>&1
-          cmp out/yolov8n.axmodel out/again/yolov8n.axmodel
+            --output_dir out/again --output_name yolov8n.axmodel > out/again.log 2>&1 ||
+            { tail -20 out/again.log; exit 1; }
+          ev=out/yolov8n.axmodel.eval
+          scripts/pulsar2.sh run --model out/again/yolov8n.axmodel --input_dir $ev/in \
+            --output_dir out/again/sim --list $ev/list.txt > /dev/null 2>&1
+          diff -r $ev/out out/again/sim && echo "the same outputs on $(wc -l < $ev/list.txt) pictures"
 
       - uses: actions/upload-artifact@v4
         with:
